@@ -1,12 +1,22 @@
 # KanjiMaster API
 
-API REST permettant de gérer les utilisateurs et les fonctionnalités d'une application d'apprentissage du japonais.
+API REST développée avec Node.js, Express et TypeScript pour gérer les utilisateurs et les fonctionnalités d'une application d'apprentissage du japonais.
 
 ## Présentation
 
-KanjiMaster API est un backend développé avec **Node.js, Express et TypeScript**. Il a pour objectif de fournir les fonctionnalités nécessaires à une application d'apprentissage du japonais : gestion des utilisateurs, authentification et, à terme, gestion des caractères japonais.
+KanjiMaster API est le backend d'une application destinée à faciliter l'apprentissage des caractères japonais.
 
-Le projet utilise une architecture modulaire inspirée de la **Clean Architecture**, afin de séparer les responsabilités et de faciliter la maintenance et l'évolution du code.
+Le projet propose actuellement :
+- La gestion des utilisateurs (CRUD).
+- L'inscription et la connexion.
+- L'authentification avec JWT.
+- La gestion des Access Tokens et Refresh Tokens.
+- La gestion des caractères japonais : hiragana, katakana et kanji.
+- La recherche de caractères.
+- L'initialisation de données de test grâce à des seeds.
+- Des tests unitaires automatisés sur les cas d'utilisation.
+
+Le projet utilise une architecture modulaire inspirée de la **Clean Architecture**, organisée par contextes fonctionnels afin de séparer les responsabilités et de faciliter la maintenance et les évolutions.
 
 ## Technologies utilisées
 
@@ -16,21 +26,24 @@ Le projet utilise une architecture modulaire inspirée de la **Clean Architectur
 | Express 5 | Création de l'API REST |
 | TypeScript | Typage et structuration du code |
 | MySQL | Base de données relationnelle |
-| TypeORM | Communication avec la base de données |
+| TypeORM | Mapping objet-relationnel et accès à la base |
 | Zod | Validation des données entrantes |
 | bcrypt | Hachage et vérification des mots de passe |
 | JSON Web Token (JWT) | Authentification par jeton |
 | dotenv | Gestion des variables d'environnement |
+| EventEmitter | Gestion des événements internes |
+| Nodemailer | Dépendance disponible pour une éventuelle fonctionnalité d'envoi de mails |
+| tsx | Exécution TypeScript et lancement des tests |
 
 ## Prérequis
 
 Avant de lancer le projet, il faut disposer de :
 
-- **Node.js** (version compatible avec le projet)
-- **npm**
-- **MySQL** (ou un environnement comme UwAmp)
-- **Git**
-- **Postman** (pour tester les endpoints)
+- Node.js (version compatible avec le projet).
+- npm.
+- MySQL (ou un environnement comme UwAmp).
+- Git.
+- Postman, pour tester les endpoints.
 
 ## Installation
 
@@ -49,19 +62,16 @@ cd KanjiMaster_API
 ### 3. Installer les dépendances
 
 ```bash
-npm install
+npm ci
 ```
 
-Cette commande installe les dépendances définies dans `package.json`.
+Cette commande installe les dépendances définies dans `package-lock.json`.
 
 ### 4. Configurer les variables d'environnement
 
 Créer un fichier `.env` à la racine du projet :
 
 ```env
-# Serveur
-PORT=4001
-
 # Base de données MySQL
 DB_HOST=localhost
 DB_PORT=3306
@@ -89,7 +99,7 @@ Remplacer les valeurs par celles de votre environnement.
 
 ### 1. Démarrer MySQL
 
-Démarrer votre serveur MySQL, par exemple depuis UwAmp.
+Démarrer le serveur MySQL, par exemple depuis UwAmp.
 
 Les paramètres de connexion doivent correspondre à ceux définis dans le fichier `.env`.
 
@@ -122,6 +132,61 @@ synchronize: false
 Cela signifie que TypeORM ne crée pas et ne modifie pas automatiquement les tables à partir des entités.
 
 **Attention :** les tables nécessaires au fonctionnement de l'application doivent donc être présentes dans la base de données avant le lancement de l'API. La création et la gestion du schéma doivent être réalisées manuellement ou au moyen de migrations.
+
+## Initialisation des données (Seeds)
+
+Le projet dispose d'un système de seeds permettant d'insérer des données de test dans la base de données.
+
+### Exécution
+
+Après avoir configuré MySQL et créé les tables nécessaires, exécuter :
+
+```bash
+npm run seed
+```
+
+### Données initialisées
+
+Le seed global ajoute :
+
+| Type de données | Quantité |
+|---|---:|
+| Utilisateurs fictifs | 3 |
+| Hiragana | 46 |
+| Katakana | 46 |
+| Kanji débutants | 80 |
+| **Total des caractères** | **172** |
+
+Les kanji proposés constituent une sélection de caractères japonais débutants.
+
+Les mots de passe des utilisateurs de test sont hachés avec bcrypt avant leur insertion.
+
+### Comptes de test
+
+Les comptes suivants sont créés uniquement s'ils n'existent pas déjà :
+
+| Nom d'utilisateur | Email | Mot de passe de test |
+|---|---|---|
+| Sakura | sakura@test.fr | Sakura123! |
+| Naruto | naruto@test.fr | Naruto123! |
+| Tanaka | tanaka@test.fr | Tanaka123! |
+
+Ces identifiants sont réservés au développement et ne doivent pas être utilisés en production.
+
+### Fonctionnement du seed
+
+Le seed est conçu pour pouvoir être exécuté plusieurs fois sans créer de doublons :
+
+- Les utilisateurs sont recherchés par adresse email.
+- Les caractères sont recherchés par couple caractère/type.
+- Les données déjà présentes sont ignorées.
+- Les données existantes ne sont ni écrasées ni supprimées.
+
+Les Refresh Tokens ne sont pas initialisés par le seed : ils sont générés lors du processus d'authentification.
+
+**Important :** le seed ne crée pas les tables. La base de données doit déjà posséder le schéma correspondant aux entités TypeORM.
+
+L'exécution effective des insertions nécessite une connexion MySQL accessible depuis l'environnement dans lequel la commande est lancée.
 
 ## Lancement du projet
 
@@ -162,16 +227,25 @@ Le projet est organisé par contextes fonctionnels et par responsabilités.
 ```text
 src/
 ├── core/
+│   ├── bus/
+│   │   ├── event.emitter.ts
+│   │   ├── event.name.ts
+│   │   └── listener/
+│   │       └── send-validation-event.listener.ts
 │   ├── config/
-│   │   └── data-source.ts
-│   ├── http/
-│   │   ├── api.middleware.ts
-│   │   └── error.response.ts
-│   └── ...
+│   │   ├── data-source.ts
+│   │   ├── seed.ts
+│   │   ├── seed-users.ts
+│   │   └── seed-characters.ts
+│   └── http/
+│       ├── api.middleware.ts
+│       ├── error.response.ts
+│       └── success.response.ts
 │
 ├── contexts/
 │   ├── auth/
 │   │   ├── app/
+│   │   │   ├── handlers/
 │   │   │   ├── inputs/
 │   │   │   ├── interfaces/
 │   │   │   ├── services/
@@ -179,43 +253,63 @@ src/
 │   │   ├── domain/
 │   │   │   └── errors/
 │   │   ├── infra/
-│   │   │   ├── persistence/
-│   │   │   │   └── typeorm/
+│   │   │   ├── persistence/typeorm/
 │   │   │   └── security/
 │   │   └── presentation/
+│   │       ├── app/
+│   │       ├── controllers/
+│   │       └── routes/
+│   │
+│   ├── user/
+│   │   ├── app/
+│   │   │   ├── handlers/
+│   │   │   ├── inputs/
+│   │   │   ├── interfaces/
+│   │   │   ├── services/
+│   │   │   └── usecase/
+│   │   ├── domain/
+│   │   │   └── errors/
+│   │   ├── infra/
+│   │   │   └── persistence/typeorm/
+│   │   └── presentation/
+│   │       ├── app/
 │   │       ├── controllers/
 │   │       ├── dtos/
 │   │       ├── presenters/
 │   │       └── routes/
 │   │
-│   └── user/
+│   └── character/
 │       ├── app/
+│       │   ├── handlers/
+│       │   ├── inputs/
+│       │   ├── interfaces/
+│       │   ├── services/
+│       │   └── usecase/
 │       ├── domain/
+│       │   └── errors/
 │       ├── infra/
+│       │   └── persistence/typeorm/
 │       └── presentation/
+│           ├── app/
+│           ├── controllers/
+│           ├── dtos/
+│           ├── presenters/
+│           └── routes/
 │
-├── server.ts
-│
-dist/
-.env
-.gitignore
-package.json
-package-lock.json
-tsconfig.json
-README.md
+└── server.ts
 ```
 
-*Arborescence simplifiée : certains dossiers contiennent des fichiers supplémentaires.*
+Les fichiers de tests unitaires sont placés à côté des cas d'utilisation qu'ils vérifient et portent l'extension `.test.ts`.
 
 ### Organisation par responsabilités
 
-| Dossier | Rôle |
+| Couche | Rôle |
 |---|---|
-| `app` | Contient les cas d'utilisation, les services applicatifs, les interfaces et les entrées |
+| `app` | Contient les cas d'utilisation, les services applicatifs, les handlers, les interfaces et les entrées |
 | `domain` | Regroupe les éléments liés au domaine métier, notamment les erreurs |
 | `infra` | Contient les implémentations techniques : TypeORM, repositories et sécurité |
-| `presentation` | Gère les contrôleurs, les routes, les DTO et les presenters |
-| `core` | Regroupe les éléments communs à l'application : configuration, connexion BDD et gestion des erreurs |
+| `presentation` | Gère les contrôleurs, les routes, les DTO, les presenters et les dépendances |
+| `core` | Regroupe les éléments communs : configuration, événements, connexion BDD et gestion des erreurs |
 
 Cette organisation permet de limiter les dépendances entre la logique métier et les technologies utilisées.
 
@@ -229,7 +323,7 @@ Les endpoints ne possèdent pas de préfixe `/api`.
 |---|---|
 | `/auth` | Inscription, connexion et gestion des tokens |
 | `/user` | Gestion des utilisateurs |
-| `/char` | Gestion des caractères japonais (à développer) |
+| `/char` | Gestion des caractères japonais |
 
 ### Authentification
 
@@ -252,7 +346,7 @@ Exemple de corps de requête :
 }
 ```
 
-L'inscription crée un utilisateur, enregistre son mot de passe sous forme hachée et génère les deux tokens d'authentification.
+L'inscription vérifie que l'adresse email n'est pas déjà utilisée, hache le mot de passe avec bcrypt puis crée l'utilisateur.
 
 #### Connexion
 
@@ -265,7 +359,7 @@ Exemple de corps de requête :
 }
 ```
 
-Si les identifiants sont valides, l'API retourne les informations de l'utilisateur ainsi que les tokens.
+Si les identifiants sont valides, l'API retourne les informations de l'utilisateur ainsi que les tokens d'authentification.
 
 #### Renouvellement des tokens
 
@@ -289,7 +383,42 @@ Exemple de corps de requête :
 }
 ```
 
-Le Refresh Token est révoqué afin qu'il ne puisse plus être utilisé.
+Le Refresh Token est révoqué afin qu'il ne puisse plus être utilisé pour renouveler une session.
+
+### Gestion des utilisateurs
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| GET | `/user` | Récupérer tous les utilisateurs |
+| GET | `/user/:id` | Récupérer un utilisateur par son ID |
+| POST | `/user/ajouter` | Ajouter un utilisateur |
+| PUT | `/user/modifier/:id` | Modifier un utilisateur |
+| DELETE | `/user/supprimer/:id` | Supprimer un utilisateur |
+
+### Gestion des caractères japonais
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| GET | `/char` | Récupérer tous les caractères |
+| GET | `/char/:id` | Récupérer un caractère par son ID |
+| GET | `/char/recherche?term=...` | Rechercher des caractères |
+| POST | `/char/ajouter` | Ajouter un caractère |
+| PUT | `/char/modifier/:id` | Modifier un caractère |
+| DELETE | `/char/supprimer/:id` | Supprimer un caractère |
+
+Les caractères sont organisés selon trois types :
+
+- `hiragana`
+- `katakana`
+- `kanji`
+
+Les informations associées à un caractère peuvent comprendre :
+- Le caractère japonais.
+- Son type.
+- Sa transcription en romaji.
+- Sa signification.
+- Son nombre de traits.
+- Ses lectures on'yomi et kun'yomi.
 
 ## Authentification et sécurité JWT
 
@@ -334,7 +463,7 @@ Ils sont hachés avec **bcrypt** avant leur enregistrement, puis vérifiés lors
 
 L'API utilise un middleware centralisé pour gérer les erreurs.
 
-Les erreurs de validation Zod, les erreurs métier et les erreurs JWT sont converties en réponses HTTP structurées.
+Les erreurs de validation Zod, les erreurs métier liées à l'authentification et aux caractères ainsi que les erreurs JWT sont converties en réponses HTTP structurées.
 
 Exemple de réponse :
 
@@ -354,79 +483,81 @@ Principaux codes HTTP utilisés :
 | 201 | Ressource créée |
 | 400 | Données invalides |
 | 401 | Authentification requise ou token invalide |
+| 404 | Ressource introuvable |
 | 409 | Conflit, par exemple une adresse email déjà utilisée |
 | 500 | Erreur interne du serveur |
 
-## Tests de l'API
+## Gestion des événements
 
-Les tests manuels peuvent être réalisés avec **Postman**.
+Le projet possède une base de gestion des événements internes avec le module `EventEmitter` de Node.js.
 
-Avant de commencer :
-1. Démarrer MySQL.
-2. Vérifier la configuration du fichier `.env`.
-3. Lancer l'API avec `npm run dev`.
-4. Créer une collection Postman dédiée à KanjiMaster API.
+Les fichiers concernés sont :
 
-URL de base :
+- `src/core/bus/event.emitter.ts`
+- `src/core/bus/event.name.ts`
+- `src/core/bus/listener/send-validation-event.listener.ts`
 
-```text
-http://localhost:4001
+Un événement `USER_CREATED` est défini pour représenter la création d'un utilisateur.
+
+Le cas d'utilisation de création d'un utilisateur déclenche cet événement après l'enregistrement. Le listener réagit à cet événement en affichant une notification dans la console.
+
+**État actuel :** le mécanisme événementiel est fonctionnel pour cette notification interne. Aucun véritable email n'est envoyé.
+
+L'objectif est de permettre de déclencher des actions indépendamment de la logique de création d'un utilisateur, sans coupler directement les différents traitements.
+
+## Tests
+
+Le projet dispose d'une suite de tests unitaires automatisés basée sur le module de test natif de Node.js et exécutée avec `tsx`.
+
+### Exécution des tests
+
+```bash
+npm run test
 ```
 
-### Tests d'authentification
+Les tests utilisent des repositories simulés afin de vérifier les cas d'utilisation sans nécessiter de connexion à MySQL.
 
-Les scénarios suivants ont été testés manuellement et donnent les résultats attendus.
+### Résultats des tests
 
-| Test | Requête | Résultat attendu |
-|---|---|---|
-| Inscription | `POST /auth/register` avec des données valides | 201 ou 200 selon le contrôleur |
-| Connexion | `POST /auth/login` avec des identifiants valides | 200 |
-| Mauvais mot de passe | `POST /auth/login` avec un mot de passe incorrect | 401 |
-| Email invalide | `POST /auth/register` avec un email incorrect | 400 |
-| Email déjà utilisé | `POST /auth/register` avec un email existant | 409 |
-| Refresh valide | `POST /auth/refresh` avec un Refresh Token actif | 200 |
-| Ancien Refresh Token | Réutilisation du token après renouvellement | 401 |
-| Token invalide | `POST /auth/refresh` avec un token incorrect | 401 |
-| Refresh Token manquant | `POST /auth/refresh` sans token | 400 |
-| Déconnexion | `POST /auth/logout` avec un Refresh Token valide | 200 |
-| Refresh après déconnexion | Réutilisation du token révoqué | 401 |
+La suite actuelle comporte **23 tests réussis**, répartis sur 13 suites :
 
-*Les codes de succès peuvent dépendre du statut effectivement défini dans le contrôleur. Vérifier le code utilisé pour chaque endpoint.*
+| Contexte | Cas d'utilisation testés | Nombre de tests |
+|---|---|---:|
+| Authentification | Inscription et connexion | 4 |
+| Utilisateurs | Création, lecture, modification et suppression | 8 |
+| Caractères japonais | Création, lecture, modification, suppression et recherche | 11 |
+| **Total** | **13 suites de tests** | **23** |
 
-### Vérifications en base de données
+Les tests vérifient notamment :
+- La création d'un utilisateur avec un mot de passe haché.
+- Le refus d'une adresse email déjà utilisée.
+- La connexion avec des identifiants corrects ou incorrects.
+- La récupération des utilisateurs.
+- La modification des informations d'un utilisateur et le hachage d'un nouveau mot de passe.
+- La suppression d'un utilisateur existant ou inexistant.
+- La création, la lecture, la modification et la suppression de caractères.
+- Le traitement des caractères introuvables.
+- Le nettoyage des espaces avant une recherche.
 
-Après une inscription ou une connexion :
+### Compilation
 
-- Vérifier que l'utilisateur est bien enregistré.
-- Vérifier que le mot de passe est haché avec bcrypt.
-- Vérifier qu'un Refresh Token est enregistré dans la table `refresh_tokens`.
-- Vérifier que la valeur enregistrée est un hash SHA-256 et non le token original.
+La compilation TypeScript peut être vérifiée avec :
 
-Après un renouvellement :
+```bash
+npm run build
+```
 
-- Vérifier que l'ancien Refresh Token possède une date de révocation (`revokedAt`).
-- Vérifier qu'un nouveau Refresh Token est enregistré.
-- Vérifier que le nouveau token possède une date d'expiration valide.
+**Résultat obtenu :** compilation réussie, sans erreur TypeScript.
 
-Après une déconnexion :
+### Limites des tests
 
-- Vérifier que le Refresh Token est révoqué.
-- Vérifier qu'il ne peut plus être utilisé pour renouveler une session.
+Les 23 tests réalisés sont des tests unitaires. Ils vérifient la logique applicative avec des repositories simulés et ne remplacent pas des tests d'intégration avec MySQL.
 
-### Tests complémentaires à réaliser
+Les tests d'intégration et la vérification réelle des insertions des seeds nécessitent une base de données accessible.
 
-- Tester les endpoints du CRUD utilisateur.
-- Tester les données manquantes ou incorrectes sur les différents endpoints.
-- Tester les accès aux routes protégées sans Access Token.
-- Tester les accès avec un Access Token expiré.
-- Tester les accès avec un Access Token invalide.
-- Vérifier les comportements en cas d'indisponibilité de MySQL.
-
-**Remarque :** les scénarios d'authentification ont été vérifiés manuellement avec Postman. Une suite de tests automatisés reste à mettre en place.
+Les scénarios de renouvellement et de révocation des Refresh Tokens ainsi que les endpoints complets devront également faire l'objet de vérifications complémentaires.
 
 ## État du projet
-
-Le projet est en cours de développement.
 
 ### Fonctionnalités réalisées
 
@@ -441,15 +572,23 @@ Le projet est en cours de développement.
 - [x] Gestion des Access Tokens et Refresh Tokens.
 - [x] Rotation et révocation des Refresh Tokens.
 - [x] Middleware centralisé de gestion des erreurs.
-- [x] Tests manuels de l'authentification avec Postman.
+- [x] CRUD des caractères japonais.
+- [x] Recherche de caractères japonais.
+- [x] Structure de gestion des événements internes.
+- [x] Seeds de données pour les utilisateurs et les caractères.
+- [x] Tests unitaires automatisés des cas d'utilisation.
+- [x] Compilation TypeScript sans erreur.
 
-### Prochaines étapes
+### Améliorations prévues
 
-- [ ] Mettre en place des tests automatisés.
-- [ ] Finaliser la documentation des endpoints utilisateurs.
-- [ ] Développer la gestion des caractères japonais.
-- [ ] Ajouter les fonctionnalités liées à l'apprentissage du japonais.
+- [ ] Réaliser les tests d'intégration avec une base MySQL accessible.
+- [ ] Vérifier l'exécution effective des seeds sur la base de données.
+- [ ] Compléter les tests automatisés des autres cas d'utilisation, notamment les Refresh Tokens.
+- [ ] Améliorer le typage des contrôleurs et la qualité du code.
+- [ ] Ajouter des fonctionnalités d'apprentissage : flashcards et quiz.
+- [ ] Ajouter un suivi de progression et des statistiques.
 - [ ] Mettre en place un système de migrations pour la base de données.
+- [ ] Compléter la documentation des endpoints.
 
 ## Auteur
 

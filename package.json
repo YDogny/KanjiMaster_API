@@ -30,6 +30,8 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
-    "start": "node dist/server.js"
+    "start": "node dist/server.js",
+    "seed": "tsx src/core/config/seed.ts",
+    "test": "tsx --test src/contexts/auth/app/usecase/register.usecase.test.ts src/contexts/auth/app/usecase/login.usecase.test.ts src/contexts/character/app/usecase/create-character.usecase.test.ts src/contexts/character/app/usecase/search-characters.usecase.test.ts src/contexts/user/app/usecase/create-user.usecase.test.ts src/contexts/user/app/usecase/get-all-users.usecase.test.ts src/contexts/user/app/usecase/get-user-by-id.usecase.test.ts src/contexts/user/app/usecase/update-user.usecase.test.ts src/contexts/user/app/usecase/delete-user.usecase.test.ts src/contexts/character/app/usecase/get-all-characters.usecase.test.ts src/contexts/character/app/usecase/get-character-by-id.usecase.test.ts src/contexts/character/app/usecase/update-character.usecase.test.ts src/contexts/character/app/usecase/delete-character.usecase.test.ts"
   }
 }

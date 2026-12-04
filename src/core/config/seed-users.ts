@@ -1,11 +1,7 @@
-import "reflect-metadata";
-import "dotenv/config";
-
 import bcrypt from "bcrypt";
 import { db } from "./data-source.js";
 import { UserEntity } from "../../contexts/user/infra/persistence/typeorm/User.entity.js";
 
-// Les 3 utilisateurs fictifs à créer
 const testUsers = [
   {
     username: "Sakura",
@@ -24,50 +20,28 @@ const testUsers = [
   },
 ];
 
-async function seedUsers() {
-  try {
-    // Connexion à MySQL
-    await db.initialize();
-    console.log("Connexion à MySQL réussie !");
+export async function seedUsers(): Promise<void> {
+  const userRepository = db.getRepository(UserEntity);
 
-    // Récupération du repository User
-    const userRepository = db.getRepository(UserEntity);
+  for (const user of testUsers) {
+    const existingUser = await userRepository.findOne({
+      where: { email: user.email },
+    });
 
-    for (const user of testUsers) {
-      // Vérifier si l'utilisateur existe déjà
-      const existingUser = await userRepository.findOne({
-        where: { email: user.email },
-      });
-
-      if (existingUser) {
-        console.log(`${user.username} existe déjà, ignoré.`);
-        continue;
-      }
-
-      // Hacher le mot de passe
-      const hashedPassword = await bcrypt.hash(user.password, 10);
-
-      // Préparer le nouvel utilisateur
-      const newUser = userRepository.create({
-        username: user.username,
-        email: user.email,
-        password: hashedPassword,
-      });
-
-      // Enregistrer dans MySQL
-      await userRepository.save(newUser);
-
-      console.log(`${user.username} ajouté avec succès !`);
+    if (existingUser) {
+      console.log(`Utilisateur ${user.username} déjà présent : ignoré.`);
+      continue;
     }
-  } catch (error) {
-    console.error("Erreur lors de la création des utilisateurs :", error);
-    process.exitCode = 1;
-  } finally {
-    // Fermer la connexion
-    if (db.isInitialized) {
-      await db.destroy();
-    }
+
+    const hashedPassword = await bcrypt.hash(user.password, 10);
+
+    const newUser = userRepository.create({
+      username: user.username,
+      email: user.email,
+      password: hashedPassword,
+    });
+
+    await userRepository.save(newUser);
+    console.log(`Utilisateur ${user.username} ajouté.`);
   }
 }
-
-seedUsers();
